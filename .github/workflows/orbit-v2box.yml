@@ -19,11 +19,17 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: stable
+      - uses: actions/cache@v4
+        id: cores
+        with:
+          path: v2box/example/ios/Frameworks
+          key: v2box-ios-${{ runner.os }}-${{ runner.arch }}-xray26.2.6-sing1.12.22-v1
       - name: Build VPN cores
+        if: steps.cores.outputs.cache-hit != 'true'
         working-directory: v2box/example
         run: |
-          bash scripts/build_ios_libxray.sh
-          bash scripts/build_ios_libsingbox.sh
+          bash scripts/build_ios_libxray.sh --libxray-ref v26.2.6
+          bash scripts/build_ios_libsingbox.sh --singbox-ref v1.12.22
       - name: Build unsigned example
         working-directory: v2box/example
         run: |
