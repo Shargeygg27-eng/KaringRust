@@ -1,4 +1,6 @@
 import SwiftUI
+import XrayAppleClient
+import XrayAppleShared
 
 @main
 struct OrbitApp: App {
@@ -7,7 +9,11 @@ struct OrbitApp: App {
     }
 }
 
+@MainActor
 struct HomeView: View {
+    @StateObject private var vpn = XrayClientViewModel(tunnelController: NetworkExtensionTunnelController(managerDescription: "ORBIT"))
+    @State private var link = ""
+    @State private var imported = false
     @State private var rotation = 0.0
     var body: some View {
         TabView {
@@ -35,15 +41,30 @@ struct HomeView: View {
                         context.fill(Path(ellipseIn:CGRect(x:x-3,y:y-3,width:6,height:6)),with:.color(.red))
                     }
                 }.frame(height: 300).gesture(DragGesture().onChanged { rotation = Double($0.translation.width)/100 })
-                Text("VPN не подключён").font(.headline)
-                Button(action: {}) { Label("Подключить", systemImage: "power").frame(maxWidth: .infinity).padding() }
-                    .buttonStyle(.borderedProminent).tint(.white).foregroundStyle(.black).disabled(true)
-                Text("VPN-ядро ещё не подключено").font(.caption).foregroundStyle(.secondary)
+                Text(vpn.connectionStatus.displayName).font(.headline)
+                Button(action: { Task { vpn.profile.providerBundleIdentifier = (Bundle.main.bundleIdentifier ?? "com.orbit.client") + ".PacketTunnel"; await vpn.connectOrDisconnect() } }) { Label("Подключить / отключить", systemImage: "power").frame(maxWidth: .infinity).padding() }
+                    .buttonStyle(.borderedProminent).tint(.white).foregroundStyle(.black).disabled(vpn.isBusy || (!imported && vpn.profile.configJSON.isEmpty))
+                if let error = vpn.lastErrorMessage { Text(error).font(.caption).foregroundStyle(.red) }
                 Spacer()
             }.padding(24).tabItem { Label("Главная", systemImage: "globe") }
-            Text("Нет серверов").tabItem { Label("Серверы", systemImage: "server.rack") }
-            Text("Нет профилей").tabItem { Label("Профили", systemImage: "list.bullet") }
+            VStack(spacing: 16) {
+                Text("Импорт VLESS").font(.title2)
+                SecureField("vless://…", text: $link).textFieldStyle(.roundedBorder).autocorrectionDisabled().textInputAutocapitalization(.never)
+                Button("Импортировать") {
+                    imported = vpn.importVlessURL(link.trimmingCharacters(in: .whitespacesAndNewlines))
+                    if imported {
+                        vpn.profile.providerBundleIdentifier = (Bundle.main.bundleIdentifier ?? "com.orbit.client") + ".PacketTunnel"
+                        vpn.saveProfile()
+                        link = ""
+                    }
+                }.buttonStyle(.borderedProminent)
+                if imported { Text("Профиль импортирован") }
+                if let error = vpn.lastErrorMessage { Text(error).foregroundStyle(.red) }
+                Text(vpn.profile.serverAddress)
+                Spacer()
+            }.padding().tabItem { Label("Серверы", systemImage: "server.rack") }
+            Text(vpn.profile.name).tabItem { Label("Профили", systemImage: "list.bullet") }
             Text("ORBIT 0.1").tabItem { Label("Настройки", systemImage: "gearshape") }
-        }.tint(.white)
+        }.tint(.white).task { await vpn.refresh() }
     }
 }

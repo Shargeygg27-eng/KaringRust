@@ -48,6 +48,7 @@ jobs:
           p = Path("project.yml")
           s = p.read_text()
           s = s.replace("targets:\n", "packages:\n  XraySDK:\n    path: xray-rust/platform/apple\ntargets:\n", 1)
+          s = s.replace("      - target: PacketTunnel", "      - package: XraySDK\n        product: XrayAppleClient\n      - target: PacketTunnel")
           s = s.replace("    type: app-extension\n", "    type: app-extension\n    dependencies:\n      - package: XraySDK\n        product: XrayAppleTunnel\n")
           p.write_text(s)
           Path("Tunnel/PacketTunnelProvider.swift").write_text("import XrayAppleTunnel\\nfinal class PacketTunnelProvider: XrayPacketTunnelProvider {}\\n".replace("\\n", "\n"))
