@@ -1,3 +1,4 @@
+import 'package:karing/screens/widgets/orbit_globe.dart';
 // ignore_for_file: prefer_interpolation_to_compose_strings, use_build_context_synchronously, empty_catches, unused_catch_stack
 
 import 'dart:async';
@@ -2706,6 +2707,11 @@ class _HomeScreenState extends LasyRenderingState<HomeScreen>
                           controller: _scrollController,
                           child: Column(
                             children: [
+                              if (!_edit)
+                                SizedBox(
+                                  height: 300,
+                                  child: OrbitGlobe(connected: _state == FlutterVpnServiceState.connected),
+                                ),
                               _edit
                                   ? SuperGrid(
                                       key: _superGridKey,
