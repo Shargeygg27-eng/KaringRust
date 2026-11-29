@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:karing/screens/theme_define.dart';
 
 class ThemeDataDark {
-  static const Color mainColor = Color(0xFF303030);
-  static const Color mainBgColor = Color(0xFF202020);
+  static const Color mainColor = Color(0xFF101B30);
+  static const Color mainBgColor = Color(0xFF050810);
   static ThemeData theme(BuildContext context) {
     final ColorScheme scheme = ColorScheme.fromSeed(
       seedColor: mainColor,
       brightness: Brightness.dark,
-      primary: ThemeDefine.kColorBlue,
+      primary: const Color(0xFF43E6FF),
+      secondary: const Color(0xFF9061FF),
       surface: mainBgColor,
       //surfaceContainer:mainBgColor,
       surfaceContainerLow: mainColor,
