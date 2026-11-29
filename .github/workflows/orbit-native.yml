@@ -1,0 +1,25 @@
+name: ORBIT Native iOS
+on:
+  push:
+    branches: [orbit-native]
+    paths:
+      - 'native/**'
+      - '.github/workflows/orbit-native.yml'
+  workflow_dispatch:
+jobs:
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - working-directory: native
+        run: |
+          xcodegen generate
+          xcodebuild -project ORBIT.xcodeproj -scheme ORBIT -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/ORBIT.app Payload/
+          zip -qr ORBIT-native.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ORBIT-native
+          path: native/ORBIT-native.ipa
