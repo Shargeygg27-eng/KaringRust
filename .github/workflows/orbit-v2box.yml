@@ -1,0 +1,38 @@
+name: ORBIT V2Box baseline
+on:
+  push:
+    paths:
+      - '.github/workflows/orbit-v2box.yml'
+  workflow_dispatch:
+jobs:
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: imanheidary/v2box
+          ref: bc194f6a2fddee401d1c3b8141fec8d76c8d19f3
+          path: v2box
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.0'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: Build VPN cores
+        working-directory: v2box/example
+        run: |
+          bash scripts/build_ios_libxray.sh
+          bash scripts/build_ios_libsingbox.sh
+      - name: Build unsigned example
+        working-directory: v2box/example
+        run: |
+          flutter pub get
+          flutter build ios --release --no-codesign
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qr ORBIT-baseline.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ORBIT-baseline
+          path: v2box/example/ORBIT-baseline.ipa
