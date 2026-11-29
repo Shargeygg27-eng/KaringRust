@@ -6,12 +6,52 @@ on:
       - 'native/**'
       - '.github/workflows/orbit-native.yml'
   workflow_dispatch:
+concurrency:
+  group: orbit-native-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   ios:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: aimalygin/xray-rust
+          ref: 1494de6ff8870558a86757e19e3f2589e9458877
+          path: native/xray-rust
       - run: brew install xcodegen
+      - name: Restore Rust core
+        uses: actions/cache/restore@v4
+        id: rustcore
+        with:
+          path: native/xray-rust/target/mobile/apple/XrayRust.xcframework
+          key: orbit-xray-ios-1494de6f-v1
+      - name: Build Rust core for iPhone
+        if: steps.rustcore.outputs.cache-hit != 'true'
+        working-directory: native/xray-rust
+        run: |
+          rustup target add aarch64-apple-ios
+          export IPHONEOS_DEPLOYMENT_TARGET=15.0
+          cargo build --locked --release -p xray-ffi --target aarch64-apple-ios
+          mkdir -p target/mobile/apple
+          xcodebuild -create-xcframework -library target/aarch64-apple-ios/release/libxray_ffi.a -headers crates/xray-ffi/include -output target/mobile/apple/XrayRust.xcframework
+      - uses: actions/cache/save@v4
+        if: steps.rustcore.outputs.cache-hit != 'true'
+        with:
+          path: native/xray-rust/target/mobile/apple/XrayRust.xcframework
+          key: ${{ steps.rustcore.outputs.cache-primary-key }}
+      - name: Integrate upstream Swift SDK
+        working-directory: native
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("project.yml")
+          s = p.read_text()
+          s = s.replace("targets:\n", "packages:\n  XraySDK:\n    path: xray-rust/platform/apple\ntargets:\n", 1)
+          s = s.replace("    type: app-extension\n", "    type: app-extension\n    dependencies:\n      - package: XraySDK\n        product: XrayAppleTunnel\n")
+          p.write_text(s)
+          Path("Tunnel/PacketTunnelProvider.swift").write_text("import XrayAppleTunnel\\nfinal class PacketTunnelProvider: XrayPacketTunnelProvider {}\\n".replace("\\n", "\n"))
+          PY
       - working-directory: native
         run: |
           xcodegen generate
